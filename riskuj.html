@@ -107,7 +107,6 @@ dialog h2 { font-size: 24px; font-weight: 800; margin-bottom: 14px; }
   <div id="draft" class="row" hidden><span></span><button class="btn main" id="resumeBtn">Pokračovat v úpravách</button></div>
   <div class="row">
     <button class="btn main" id="newBtn">Nový kvíz</button>
-    <button class="btn" id="openBtn">Otevřít ze souboru</button>
     <button class="btn" id="tokenBtn"></button>
   </div>
   <ul id="list"></ul>
@@ -135,7 +134,6 @@ dialog h2 { font-size: 24px; font-weight: 800; margin-bottom: 14px; }
   <div class="bar">
     <span id="status" role="status" style="margin-right:auto"></span>
     <button class="btn" id="editFinalBtn">Finálová otázka</button>
-    <button class="btn" id="downloadBtn">Stáhnout soubor</button>
     <button class="btn" id="tryBtn">Vyzkoušet</button>
     <button class="btn main" id="saveBtn">Uložit na GitHub</button>
   </div>
@@ -180,7 +178,6 @@ dialog h2 { font-size: 24px; font-weight: 800; margin-bottom: 14px; }
   </div></div>
   <button id="next"></button>
 </section>
-<input type="file" id="jsonFile" accept=".json,application/json" hidden>
 <input type="file" id="imageFile" accept="image/*" hidden>
 
 <script>
@@ -397,7 +394,7 @@ function askToken() {
 }
 $('tokenCancel').onclick = () => $('tokenDlg').close();
 
-// ---------- Routing: #play/NAME, #edit/NAME, #edit (unsaved quiz), #try (game from the editor), #file (game from a file) ----------
+// ---------- Routing: #play/NAME, #edit/NAME, #edit (unsaved quiz), #try (game from the editor) ----------
 function show(name) {
   view = name;
   ['home', 'play', 'edit'].forEach(id => { $(id).hidden = id !== name; });
@@ -419,8 +416,6 @@ async function route() {
       if (id === routeId) { startGame(quiz, name, '#'); }
     } else if (action === 'try' && doc) {
       startGame(doc.quiz, null, doc.name ? `#edit/${encodeURIComponent(doc.name)}` : '#edit');
-    } else if (action === 'file' && game) {
-      startGame(game.quiz, null, '#');
     } else if (action === 'edit' && (name || doc)) {
       if (name && doc?.name !== name || name && !doc.dirty) {
         if (!confirmDiscard()) { go('#'); return; }
@@ -487,25 +482,6 @@ $('resumeBtn').onclick = () => go(doc.name ? `#edit/${encodeURIComponent(doc.nam
 $('tokenBtn').onclick = async () => {
   if (getToken()) { setToken(null); } else { await askToken(); }
   renderHome();
-};
-$('openBtn').onclick = () => $('jsonFile').click();
-$('jsonFile').onchange = async event => {
-  const file = event.target.files[0];
-  event.target.value = '';
-  if (!file) { return; }
-  try {
-    const quiz = parseQuiz(await file.text());
-    if (confirm(`Otevřít „${quiz.title}“ k úpravám? Zrušit = rovnou hrát.`)) {
-      if (!confirmDiscard()) { return; }
-      doc = { quiz, name: '', sha: '', dirty: true };
-      go('#edit');
-    } else {
-      game = { quiz };
-      go('#file');
-    }
-  } catch (error) {
-    $('homeNote').textContent = error instanceof SyntaxError ? 'Soubor se nepodařilo přečíst.' : error.message;
-  }
 };
 
 // ---------- Editor ----------
@@ -683,13 +659,6 @@ $('lang').onchange = () => {
 $('homeBtn').onclick = () => go('#');
 $('tryBtn').onclick = () => go('#try');
 $('editFinalBtn').onclick = () => openItem(SIZE * SIZE);
-$('downloadBtn').onclick = () => {
-  const link = el('a');
-  link.href = URL.createObjectURL(new Blob([serialize(doc.quiz)], { type: 'application/json' }));
-  link.download = `${fileName(doc.quiz.title) || 'riskuj'}.json`;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
-};
 $('saveBtn').onclick = async () => {
   $('saveBtn').disabled = true;
   try {

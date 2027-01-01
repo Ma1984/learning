@@ -1,0 +1,894 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Riskuj</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root { --ink: #14172b; --paper: #eef1f7; --line: #b9c0d4; --gap: clamp(6px, 1vmin, 14px); }
+html, body { height: 100%; overflow: hidden; }
+body { font-family: 'Bricolage Grotesque', system-ui, sans-serif; background: var(--paper); color: var(--ink); }
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+input, textarea, select { font: inherit; color: inherit; background: #fff; border: 2px solid var(--line); border-radius: 10px; padding: .5em .7em; }
+a { color: #1f4fd8; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 4px solid var(--ink); outline-offset: 2px; }
+#stage :focus-visible { outline-color: #fff; }
+.view { height: 100%; }
+.btn { padding: .5em 1em; border-radius: .6em; box-shadow: inset 0 0 0 2px var(--line); font-weight: 700; }
+.btn:hover { background: #fff; }
+.btn.main { background: var(--ink); color: #fff; box-shadow: none; }
+.btn.main:hover { background: #2b3054; }
+.btn.danger { color: #b3132b; }
+.btn:disabled { opacity: .5; cursor: default; }
+
+/* Home */
+#home { overflow: auto; padding: clamp(20px, 5vmin, 60px) 20px; }
+#home > div { max-width: 820px; margin: auto; }
+#home h1 { font-size: clamp(36px, 7vw, 64px); font-weight: 800; line-height: 1; margin-bottom: 24px; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+#list { list-style: none; margin: 28px 0; border-top: 2px solid var(--line); }
+#list li { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 14px 0; border-bottom: 2px solid var(--line); }
+#list strong { flex: 1 1 220px; font-size: 20px; overflow-wrap: anywhere; }
+.note { color: #4b5270; line-height: 1.45; }
+#draft { background: #fff3c9; border-radius: 12px; padding: 12px 16px; margin-bottom: 20px; }
+#draft span { flex: 1 1 220px; }
+
+/* Board (game and editor) */
+#play, #edit { display: flex; flex-direction: column; gap: var(--gap); padding: clamp(10px, 2vmin, 28px); }
+.grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: 1.15fr repeat(5, 1fr); gap: var(--gap); }
+.cat { display: flex; align-items: center; justify-content: center; text-align: center; color: var(--c); font-weight: 800; line-height: 1.05;
+  font-size: clamp(11px, min(2.3vw, 4.6vh), 54px); overflow-wrap: anywhere; min-width: 0; overflow: hidden; }
+.tile { background: var(--c); color: #fff; border-radius: clamp(8px, 1.6vmin, 20px); font-weight: 800; font-size: clamp(22px, min(5vw, 9vh), 120px); line-height: 1;
+  transition: transform .15s, filter .15s; min-width: 0; min-height: 0; }
+.tile:not(:disabled):hover { transform: scale(1.03); filter: brightness(1.1); }
+.tile.used { background: transparent; color: var(--c); box-shadow: inset 0 0 0 3px var(--c); opacity: .28; }
+.tile.used:hover { opacity: .6; transform: none; }
+.tile:disabled { background: transparent; box-shadow: inset 0 0 0 2px var(--line); color: var(--line); cursor: default; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: clamp(14px, 2.3vmin, 24px); font-weight: 700; }
+.bar h1 { font-size: 1.15em; font-weight: 800; margin-right: auto; }
+
+/* Editor */
+#edit .bar { font-size: 16px; }
+#title { flex: 1 1 200px; min-width: 0; font-weight: 800; font-size: 20px; }
+#edit .grid { min-height: 380px; grid-template-rows: auto repeat(5, minmax(0, 1fr)); }
+#edit { overflow: auto; }
+#edit .grid input { width: 100%; min-width: 0; color: var(--c); border-color: var(--c); font-weight: 800; text-align: center; font-size: clamp(12px, 1.5vw, 20px); padding: .5em .3em; }
+#edit .tile { font-size: clamp(11px, 1.25vw, 17px); font-weight: 700; line-height: 1.2; text-align: left; padding: .6em .7em; overflow: hidden; display: flex; flex-direction: column; gap: .25em; }
+#edit .tile b { font-size: 1.15em; }
+#edit .tile span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+#edit .tile.todo { background: #fff; color: var(--c); box-shadow: inset 0 0 0 2px var(--c); }
+#status { font-weight: 500; }
+
+dialog { margin: auto; border: 0; border-radius: 18px; padding: 24px; width: min(980px, 94vw); max-height: 94vh; overflow: auto; background: var(--paper); color: var(--ink); }
+dialog::backdrop { background: #14172bb0; }
+dialog h2 { font-size: 24px; font-weight: 800; margin-bottom: 14px; }
+.sides { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 18px; }
+.side { border-radius: 14px; background: #fff; padding: 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.side.drop { outline: 4px dashed #1f4fd8; }
+.side label { font-weight: 800; font-size: 18px; }
+.side textarea { min-height: 130px; resize: vertical; width: 100%; }
+.side img { max-width: 100%; max-height: 190px; object-fit: contain; align-self: flex-start; border-radius: 8px; }
+.side .note { font-size: 14px; }
+#tokenDlg { width: min(640px, 94vw); }
+#tokenDlg ol { margin: 0 0 16px 1.3em; line-height: 1.6; }
+#tokenDlg input[type=password] { width: 100%; margin: 6px 0 12px; }
+#tokenDlg .row { margin-top: 16px; }
+
+/* Question */
+#stage { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; background: var(--c); color: #fff; padding: clamp(14px, 3vmin, 44px); cursor: pointer; }
+#top { display: flex; justify-content: space-between; align-items: center; gap: 20px; font-weight: 700; font-size: clamp(16px, 3.2vmin, 36px); }
+#body { flex: 1; min-height: 0; overflow: auto; }
+/* --fs is set by fit(): the largest size at which everything fits on screen */
+#inner { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--fs) * .45); font-size: var(--fs); text-align: center; padding: .2em 2vw; }
+#q { font-weight: 800; line-height: 1.12; max-width: 22em; text-wrap: balance; overflow-wrap: anywhere; }
+.revealed #q { font-size: .6em; font-weight: 700; }
+#a { background: #fff; color: var(--ink); border-radius: clamp(12px, 2.4vmin, 32px); padding: .45em .8em; font-weight: 700; line-height: 1.22; max-width: 24em; overflow-wrap: anywhere; }
+#a p + p { margin-top: .2em; }
+.cols { display: grid; grid-auto-flow: column; grid-auto-columns: auto; gap: 1.6em; text-align: left; font-size: .85em; }
+.cols h3 { color: var(--c); font-size: 1em; font-weight: 800; margin-bottom: .15em; }
+#stage img { height: 46vh; max-width: 84vw; object-fit: contain; border-radius: clamp(8px, 1.6vmin, 20px); display: block; margin: auto; }
+#stage.revealed img { height: 32vh; }
+#stage.revealed #a.only { padding: .2em; }
+#stage.revealed #a.only img { height: 54vh; }
+#a * + img { margin-top: .3em; }
+#next, #close { background: #fff; color: var(--ink); font-weight: 800; border-radius: .6em; padding: .5em 1.2em; }
+#next { align-self: center; font-size: clamp(18px, 3.8vmin, 44px); }
+#close { background: transparent; color: #fff; box-shadow: inset 0 0 0 2px #ffffffa0; }
+@media (max-width: 700px) { .sides { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<main id="home" class="view" hidden><div>
+  <h1>Riskuj</h1>
+  <div id="draft" class="row" hidden><span></span><button class="btn main" id="resumeBtn">Pokračovat v úpravách</button></div>
+  <div class="row">
+    <button class="btn main" id="newBtn">Nový kvíz</button>
+    <button class="btn" id="openBtn">Otevřít ze souboru</button>
+    <button class="btn" id="tokenBtn"></button>
+  </div>
+  <ul id="list"></ul>
+  <p class="note" id="homeNote" role="status"></p>
+</div></main>
+
+<main id="play" class="view" hidden>
+  <div class="grid" id="playGrid"></div>
+  <div class="bar">
+    <h1 id="playTitle"></h1>
+    <button class="btn" id="exitBtn"></button>
+    <button class="btn" id="fullBtn"></button>
+    <button class="btn" id="resetBtn"></button>
+    <button class="btn main" id="finalBtn"></button>
+  </div>
+</main>
+
+<main id="edit" class="view" hidden>
+  <div class="bar">
+    <button class="btn" id="homeBtn">Zpět na seznam</button>
+    <input id="title" aria-label="Název kvízu" placeholder="Název kvízu" maxlength="80">
+    <select id="lang" aria-label="Jazyk tlačítek ve hře"><option value="en">Tlačítka anglicky</option><option value="cs">Tlačítka česky</option></select>
+  </div>
+  <div class="grid" id="editGrid"></div>
+  <div class="bar">
+    <span id="status" role="status" style="margin-right:auto"></span>
+    <button class="btn" id="editFinalBtn">Finálová otázka</button>
+    <button class="btn" id="downloadBtn">Stáhnout soubor</button>
+    <button class="btn" id="tryBtn">Vyzkoušet</button>
+    <button class="btn main" id="saveBtn">Uložit na GitHub</button>
+  </div>
+</main>
+
+<dialog id="itemDlg" aria-labelledby="itemTitle">
+  <h2 id="itemTitle"></h2>
+  <div class="sides">
+    <div class="side" data-side="question"></div>
+    <div class="side" data-side="answer"></div>
+  </div>
+  <div class="row">
+    <button class="btn" id="prevItem">Předchozí</button>
+    <button class="btn" id="nextItem">Další</button>
+    <button class="btn" id="previewItem" style="margin-right:auto">Náhled</button>
+    <button class="btn main" id="doneItem">Hotovo</button>
+  </div>
+</dialog>
+
+<dialog id="tokenDlg" aria-labelledby="tokenTitle">
+  <form id="tokenForm">
+    <h2 id="tokenTitle">Připojit GitHub</h2>
+    <p class="note" style="margin-bottom:12px">Token je potřeba jen pro ukládání. Hrát může kdokoliv bez něj.</p>
+    <ol>
+      <li>Otevři <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">vytvoření tokenu na GitHubu</a>.</li>
+      <li>Repository access: <b>Only select repositories</b> a vyber <b>learning</b>.</li>
+      <li>Permissions, Repository: <b>Contents</b> nastav na <b>Read and write</b>.</li>
+      <li>Token vytvoř, zkopíruj a vlož sem.</li>
+    </ol>
+    <label for="token"><b>Token</b></label>
+    <input type="password" id="token" autocomplete="off" required>
+    <label><input type="checkbox" id="remember"> Zapamatovat na tomto zařízení (nezaškrtávej na sdíleném počítači)</label>
+    <p id="tokenError" role="alert" style="color:#b3132b;margin-top:10px"></p>
+    <div class="row"><button class="btn main">Připojit</button><button type="button" class="btn" id="tokenCancel">Zrušit</button></div>
+  </form>
+</dialog>
+
+<section id="stage" role="dialog" aria-modal="true" aria-labelledby="topic" hidden>
+  <div id="top"><span id="topic"></span><button id="close"></button></div>
+  <div id="body"><div id="inner">
+    <div id="q"></div><div id="qPic"></div><div id="a" aria-live="polite" hidden></div>
+  </div></div>
+  <button id="next"></button>
+</section>
+<input type="file" id="jsonFile" accept=".json,application/json" hidden>
+<input type="file" id="imageFile" accept="image/*" hidden>
+
+<script>
+// Where the quizzes live: one JSON file per quiz (pictures included) in this folder of the repository.
+const REPO = { owner: 'Ma1984', name: 'learning', branch: 'main', folder: 'riskuj_kvizy' };
+const API = `https://api.github.com/repos/${REPO.owner}/${REPO.name}`;
+const COLORS = ['#1f4fd8', '#c2185b', '#b04300', '#6a35c9', '#0b7350'];
+const SIZE = 5;
+const MAX_IMAGE = 1200; // px, longer side
+const TEXTS = {
+  en: { points: 'points', final: 'Final question', wager: 'Make your wager', showQ: 'Show question', showA: 'Show answer', back: 'Back to board',
+    full: 'Full screen', exitFull: 'Exit full screen', reset: 'New game', resetAsk: 'Start a new game? All tiles will be available again.', exit: 'Exit' },
+  cs: { points: 'bodů', final: 'Finálová otázka', wager: 'Vsaďte si', showQ: 'Ukázat otázku', showA: 'Ukázat odpověď', back: 'Zpět na tabuli',
+    full: 'Celá obrazovka', exitFull: 'Ukončit celou obrazovku', reset: 'Nová hra', resetAsk: 'Začít novou hru? Všechna políčka budou znovu ve hře.', exit: 'Konec' }
+};
+
+const $ = id => document.getElementById(id);
+const stage = $('stage');
+let view = '';
+let game = null;       // { quiz, key, used, exit }
+let doc = null;        // quiz being edited: { quiz, name, sha, dirty }; name and sha are empty until it is saved
+let current = null;    // open question: { item, key, tile, step, onClose }
+let editing = null;    // index of the item open in the dialog, SIZE * SIZE is the final question
+let routeId = 0;
+
+// ---------- Helpers ----------
+function el(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text) { node.textContent = text; }
+  if (className) { node.className = className; }
+  return node;
+}
+
+function button(text, onClick, className = 'btn') {
+  const node = el('button', text, className);
+  node.onclick = onClick;
+  return node;
+}
+
+function picture(src) {
+  const img = el('img');
+  img.src = src;
+  img.alt = '';
+  return img;
+}
+
+function storageGet(store, key) {
+  try { return window[store].getItem(key); } catch { return null; }
+}
+
+function storageSet(store, key, value) {
+  try {
+    if (value === null) { window[store].removeItem(key); } else { window[store].setItem(key, value); }
+  } catch { /* storage unavailable */ }
+}
+
+// ---------- Quiz data ----------
+const isFilled = side => Boolean(side.text.trim() || side.image);
+const isComplete = item => isFilled(item.question) && isFilled(item.answer);
+const allItems = quiz => quiz.categories.flatMap(cat => cat.items);
+
+// Accepts anything and returns a well-formed quiz: always 5 categories with 5 questions.
+function normalize(data) {
+  const str = value => typeof value === 'string' ? value : '';
+  const side = value => ({ text: str(value?.text), image: /^data:image\/(jpeg|png|gif|webp);base64,/.test(str(value?.image)) ? value.image : '' });
+  const item = value => ({ question: side(value?.question), answer: side(value?.answer) });
+  const list = value => Array.isArray(value) ? value : [];
+  return {
+    version: 1,
+    title: str(data?.title),
+    lang: data?.lang === 'cs' ? 'cs' : 'en',
+    categories: Array.from({ length: SIZE }, (_, c) => {
+      const cat = list(data?.categories)[c];
+      return { name: str(cat?.name), items: Array.from({ length: SIZE }, (_, i) => item(list(cat?.items)[i])) };
+    }),
+    final: item(data?.final)
+  };
+}
+
+function parseQuiz(text) {
+  const data = JSON.parse(text);
+  if (!Array.isArray(data?.categories)) { throw new Error('Tohle není soubor s kvízem.'); }
+  return normalize(data);
+}
+
+const fileName = title => title.replace(/[\\/:*?"<>|#%\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').replace(/^[. ]+|[. ]+$/g, '');
+const serialize = quiz => JSON.stringify(quiz, null, 1);
+
+// ---------- GitHub ----------
+const TOKEN_KEY = 'riskuj-github-token';
+const getToken = () => storageGet('sessionStorage', TOKEN_KEY) || storageGet('localStorage', TOKEN_KEY) || '';
+
+function setToken(token, remember) {
+  storageSet('sessionStorage', TOKEN_KEY, token && !remember ? token : null);
+  storageSet('localStorage', TOKEN_KEY, token && remember ? token : null);
+}
+
+const filePath = name => `/contents/${REPO.folder}/${encodeURIComponent(name)}.json`;
+
+async function github(path, { method = 'GET', body, raw = false, token = getToken() } = {}) {
+  const headers = { Accept: raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json' };
+  if (token) { headers.Authorization = `Bearer ${token}`; }
+  let response;
+  try {
+    response = await fetch(API + path, { method, headers, cache: 'no-store', body: body && JSON.stringify(body) });
+  } catch {
+    throw new Error('GitHub není dostupný. Zkontroluj připojení k internetu.');
+  }
+  if (!response.ok) {
+    const limited = response.headers.get('x-ratelimit-remaining') === '0';
+    const messages = {
+      401: 'Token je neplatný nebo mu vypršela platnost.',
+      403: limited || method === 'GET' ? 'GitHub teď požadavek odmítl, nejspíš kvůli limitu počtu požadavků. Zkus to později nebo připoj GitHub.' : 'Token nemá právo zapisovat. Potřebuje Contents: Read and write pro repozitář learning.',
+      404: method === 'GET' ? 'Kvíz na GitHubu není.' : 'Token nemá přístup k repozitáři learning.'
+    };
+    throw Object.assign(new Error(messages[response.status] || `GitHub vrátil chybu ${response.status}.`), { status: response.status });
+  }
+  return raw ? response.text() : response.json();
+}
+
+async function listQuizzes() {
+  try {
+    const files = await github(`/contents/${REPO.folder}?ref=${REPO.branch}`);
+    return files.filter(f => f.type === 'file' && f.name.endsWith('.json')).map(f => ({ name: f.name.slice(0, -5), sha: f.sha }));
+  } catch (error) {
+    if (error.status === 404) { return []; }
+    throw error;
+  }
+}
+
+// The API always has the latest version; the published file is a fallback when its hourly limit is used up.
+async function loadForPlay(name) {
+  try {
+    return parseQuiz(await github(`${filePath(name)}?ref=${REPO.branch}`, { raw: true }));
+  } catch (error) {
+    const response = await fetch(`${REPO.folder}/${encodeURIComponent(name)}.json`, { cache: 'no-cache' }).catch(() => null);
+    if (!response?.ok) { throw error; }
+    return parseQuiz(await response.text());
+  }
+}
+
+async function loadForEdit(name) {
+  const file = (await listQuizzes()).find(f => f.name === name);
+  if (!file) { throw new Error('Kvíz na GitHubu není.'); }
+  return { quiz: parseQuiz(await github(`/git/blobs/${file.sha}`, { raw: true })), name, sha: file.sha, dirty: false };
+}
+
+function toBase64(text) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result.split(',')[1]);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(new Blob([text]));
+  });
+}
+
+async function saveQuiz() {
+  const target = doc;
+  const name = fileName(target.quiz.title);
+  if (!name) {
+    $('title').focus();
+    throw new Error('Nejdřív kvíz pojmenuj.');
+  }
+  if (!getToken() && !await askToken()) { throw new Error('Neuloženo, GitHub není připojený.'); }
+  setStatus('Ukládám…');
+  const content = serialize(target.quiz);
+  const existing = (await listQuizzes()).find(f => f.name === name);
+  const renamed = target.name && target.name !== name;
+  if (existing && existing.sha !== target.sha || existing && renamed) {
+    const question = target.name === name
+      ? 'Kvíz mezitím někdo změnil na jiném zařízení. Přepsat tu novější verzi?'
+      : `Kvíz „${name}“ už existuje. Přepsat ho?`;
+    if (!confirm(question)) { throw new Error('Neuloženo.'); }
+  }
+  const result = await github(filePath(name), {
+    method: 'PUT',
+    body: { message: `Riskuj: ${name}`, content: await toBase64(content), branch: REPO.branch, ...(existing && { sha: existing.sha }) }
+  });
+  const old = renamed ? { name: target.name, sha: target.sha } : null;
+  target.name = name;
+  target.sha = result.content.sha;
+  target.dirty = serialize(target.quiz) !== content; // edited while saving
+  if (doc === target && view === 'edit') { history.replaceState(null, '', `#edit/${encodeURIComponent(name)}`); }
+  if (old) { await deleteQuiz(old); }
+}
+
+const deleteQuiz = file => github(filePath(file.name), { method: 'DELETE', body: { message: `Riskuj: smazat ${file.name}`, sha: file.sha, branch: REPO.branch } });
+
+// Resolves to true once a working token is stored, false when the dialog is cancelled.
+function askToken() {
+  const dialog = $('tokenDlg');
+  $('token').value = '';
+  $('tokenError').textContent = '';
+  dialog.showModal();
+  return new Promise(resolve => {
+    let connected = false;
+    $('tokenForm').onsubmit = async event => {
+      event.preventDefault();
+      const token = $('token').value.trim();
+      try {
+        await github('', { token });
+        setToken(token, $('remember').checked);
+        connected = true;
+        dialog.close();
+      } catch (error) {
+        $('tokenError').textContent = error.message;
+      }
+    };
+    dialog.onclose = () => {
+      $('token').value = '';
+      resolve(connected);
+    };
+  });
+}
+$('tokenCancel').onclick = () => $('tokenDlg').close();
+
+// ---------- Routing: #play/NAME, #edit/NAME, #edit (unsaved quiz), #try (game from the editor), #file (game from a file) ----------
+function show(name) {
+  view = name;
+  ['home', 'play', 'edit'].forEach(id => { $(id).hidden = id !== name; });
+}
+
+function go(hash) {
+  if (location.hash === hash) { route(); } else { location.hash = hash; }
+}
+
+async function route() {
+  const id = ++routeId;
+  if (current) { closeStage(); }
+  document.querySelectorAll('dialog[open]').forEach(dialog => dialog.close());
+  const [action, encoded = ''] = location.hash.slice(1).split('/');
+  try {
+    const name = decodeURIComponent(encoded);
+    if (action === 'play' && name) {
+      const quiz = await loadForPlay(name);
+      if (id === routeId) { startGame(quiz, name, '#'); }
+    } else if (action === 'try' && doc) {
+      startGame(doc.quiz, null, doc.name ? `#edit/${encodeURIComponent(doc.name)}` : '#edit');
+    } else if (action === 'file' && game) {
+      startGame(game.quiz, null, '#');
+    } else if (action === 'edit' && (name || doc)) {
+      if (name && doc?.name !== name || name && !doc.dirty) {
+        if (!confirmDiscard()) { go('#'); return; }
+        const loaded = await loadForEdit(name);
+        if (id !== routeId) { return; }
+        doc = loaded;
+      }
+      renderEditor();
+    } else {
+      await renderHome();
+    }
+  } catch (error) {
+    if (id === routeId) { await renderHome(error.message); }
+  }
+}
+
+const confirmDiscard = () => !doc?.dirty || confirm(`Zahodit neuložené změny v kvízu „${doc.quiz.title || 'bez názvu'}“?`);
+
+// ---------- Home ----------
+async function renderHome(message = '') {
+  show('home');
+  document.title = 'Riskuj';
+  const id = routeId;
+  $('draft').hidden = !doc?.dirty;
+  $('draft').firstChild.textContent = doc?.dirty ? `Kvíz „${doc.quiz.title || 'bez názvu'}“ má neuložené změny.` : '';
+  $('tokenBtn').textContent = getToken() ? 'Odpojit GitHub' : 'Připojit GitHub';
+  $('list').replaceChildren();
+  $('homeNote').textContent = message || 'Načítám kvízy…';
+  let files;
+  try {
+    files = await listQuizzes();
+  } catch (error) {
+    if (id === routeId) { $('homeNote').textContent = message || error.message; }
+    return;
+  }
+  if (id !== routeId) { return; }
+  $('homeNote').textContent = message || (files.length ? '' : 'Zatím tu není žádný kvíz. Založ první tlačítkem Nový kvíz.');
+  $('list').replaceChildren(...files.map(file => {
+    const row = el('li');
+    const path = encodeURIComponent(file.name);
+    row.append(el('strong', file.name), button('Hrát', () => go(`#play/${path}`), 'btn main'), button('Upravit', () => go(`#edit/${path}`)));
+    if (getToken()) {
+      row.append(button('Smazat', async () => {
+        if (!confirm(`Smazat kvíz „${file.name}“ z GitHubu?`)) { return; }
+        try {
+          await deleteQuiz(file);
+          if (doc?.name === file.name) { doc = null; }
+          await renderHome();
+        } catch (error) {
+          $('homeNote').textContent = error.message;
+        }
+      }, 'btn danger'));
+    }
+    return row;
+  }));
+}
+
+$('newBtn').onclick = () => {
+  if (!confirmDiscard()) { return; }
+  doc = { quiz: normalize({}), name: '', sha: '', dirty: false };
+  go('#edit');
+};
+$('resumeBtn').onclick = () => go(doc.name ? `#edit/${encodeURIComponent(doc.name)}` : '#edit');
+$('tokenBtn').onclick = async () => {
+  if (getToken()) { setToken(null); } else { await askToken(); }
+  renderHome();
+};
+$('openBtn').onclick = () => $('jsonFile').click();
+$('jsonFile').onchange = async event => {
+  const file = event.target.files[0];
+  event.target.value = '';
+  if (!file) { return; }
+  try {
+    const quiz = parseQuiz(await file.text());
+    if (confirm(`Otevřít „${quiz.title}“ k úpravám? Zrušit = rovnou hrát.`)) {
+      if (!confirmDiscard()) { return; }
+      doc = { quiz, name: '', sha: '', dirty: true };
+      go('#edit');
+    } else {
+      game = { quiz };
+      go('#file');
+    }
+  } catch (error) {
+    $('homeNote').textContent = error instanceof SyntaxError ? 'Soubor se nepodařilo přečíst.' : error.message;
+  }
+};
+
+// ---------- Editor ----------
+function setStatus(text) { $('status').textContent = text; }
+
+function refreshStatus() {
+  const done = allItems(doc.quiz).filter(isComplete).length;
+  setStatus(`Hotovo ${done} z ${SIZE * SIZE} otázek. ${doc.dirty ? 'Neuložené změny.' : doc.name ? 'Uloženo na GitHubu.' : ''}`);
+}
+
+function changed() {
+  doc.dirty = true;
+  refreshStatus();
+}
+
+function renderEditor() {
+  show('edit');
+  document.title = `${doc.quiz.title || 'Nový kvíz'} – editor`;
+  $('title').value = doc.quiz.title;
+  $('lang').value = doc.quiz.lang;
+  const grid = $('editGrid');
+  grid.replaceChildren();
+  doc.quiz.categories.forEach((cat, c) => {
+    const input = el('input');
+    input.value = cat.name;
+    input.placeholder = `Kategorie ${c + 1}`;
+    input.setAttribute('aria-label', `Název kategorie ${c + 1}`);
+    input.style.setProperty('--c', COLORS[c]);
+    input.oninput = () => {
+      cat.name = input.value;
+      changed();
+    };
+    grid.append(input);
+  });
+  for (let row = 0; row < SIZE; row++) {
+    doc.quiz.categories.forEach((cat, c) => {
+      const item = cat.items[row];
+      const tile = button('', () => openItem(c * SIZE + row), `tile${isComplete(item) ? '' : ' todo'}`);
+      tile.style.setProperty('--c', COLORS[c]);
+      const q = item.question;
+      tile.append(el('b', String((row + 1) * 10)), el('span', q.text || (q.image ? 'Obrázek' : 'Doplnit otázku')));
+      if (isFilled(q) && !isFilled(item.answer)) { tile.append(el('span', 'Chybí odpověď')); }
+      grid.append(tile);
+    });
+  }
+  refreshStatus();
+}
+
+const itemAt = index => index === SIZE * SIZE ? doc.quiz.final : doc.quiz.categories[Math.floor(index / SIZE)].items[index % SIZE];
+const colorAt = index => COLORS[Math.floor(index / SIZE)] || '#14172b';
+
+function topicAt(index) {
+  const t = TEXTS[doc.quiz.lang];
+  return index === SIZE * SIZE ? t.final : `${doc.quiz.categories[Math.floor(index / SIZE)].name} · ${(index % SIZE + 1) * 10} ${t.points}`;
+}
+
+function openItem(index) {
+  editing = index;
+  const c = Math.floor(index / SIZE);
+  $('itemTitle').textContent = index === SIZE * SIZE ? 'Finálová otázka (nepovinná)'
+    : `${doc.quiz.categories[c].name || `Kategorie ${c + 1}`}, ${(index % SIZE + 1) * 10} bodů`;
+  $('prevItem').disabled = index === 0;
+  $('nextItem').disabled = index === SIZE * SIZE;
+  document.querySelectorAll('.side').forEach(renderSide);
+  if (!$('itemDlg').open) { $('itemDlg').showModal(); }
+  document.querySelector('.side textarea').focus();
+}
+
+function renderSide(box) {
+  const key = box.dataset.side;
+  const side = itemAt(editing)[key];
+  const label = el('label', key === 'question' ? 'Otázka' : 'Odpověď');
+  const text = el('textarea');
+  label.htmlFor = text.id = `text-${key}`;
+  text.value = side.text;
+  text.placeholder = 'Text (nemusí být, když vložíš obrázek)';
+  text.oninput = () => {
+    side.text = text.value;
+    changed();
+  };
+  const row = el('div', '', 'row');
+  row.append(button(side.image ? 'Vyměnit obrázek' : 'Vložit obrázek', () => {
+    $('imageFile').onchange = event => {
+      const file = event.target.files[0];
+      event.target.value = '';
+      if (file) { setImage(box, file); }
+    };
+    $('imageFile').click();
+  }));
+  if (side.image) {
+    row.append(button('Odebrat', () => {
+      side.image = '';
+      changed();
+      renderSide(box);
+    }, 'btn danger'));
+  }
+  box.replaceChildren(label, text);
+  if (side.image) { box.append(picture(side.image)); }
+  box.append(row, el('p', key === 'answer' ? 'Obrázek jde i přetáhnout nebo vložit přes Ctrl+V. Řádek začínající # založí nový sloupec s nadpisem, třeba # Pros a # Cons.'
+    : 'Obrázek jde i přetáhnout nebo vložit přes Ctrl+V.', 'note'));
+}
+
+async function setImage(box, file) {
+  const side = itemAt(editing)[box.dataset.side];
+  const index = editing;
+  try {
+    side.image = await shrinkImage(file);
+    changed();
+    if (editing === index) { renderSide(box); }
+  } catch {
+    alert('Tenhle soubor se nepodařilo načíst jako obrázek. Zkus JPG nebo PNG.');
+  }
+}
+
+// Pictures are stored inside the quiz file, so they are scaled down to projector size first.
+async function shrinkImage(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const width = img.naturalWidth || 800;
+    const height = img.naturalHeight || 600;
+    const scale = Math.min(1, MAX_IMAGE / Math.max(width, height));
+    const canvas = el('canvas');
+    canvas.width = Math.max(1, Math.round(width * scale));
+    canvas.height = Math.max(1, Math.round(height * scale));
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/jpeg', .85);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+document.querySelectorAll('.side').forEach(box => {
+  box.ondragover = event => {
+    event.preventDefault();
+    box.classList.add('drop');
+  };
+  box.ondragleave = () => box.classList.remove('drop');
+  box.ondrop = event => {
+    event.preventDefault();
+    box.classList.remove('drop');
+    const file = event.dataTransfer.files[0];
+    if (file) { setImage(box, file); }
+  };
+});
+$('itemDlg').onpaste = event => {
+  const file = [...event.clipboardData.files].find(f => f.type.startsWith('image/'));
+  if (!file || event.clipboardData.getData('text/plain')) { return; }
+  event.preventDefault();
+  setImage(event.target.closest?.('.side') || document.querySelector('[data-side=answer]'), file);
+};
+$('itemDlg').onclose = () => { if (view === 'edit' && !current) { renderEditor(); } };
+$('prevItem').onclick = () => openItem(editing - 1);
+$('nextItem').onclick = () => openItem(editing + 1);
+$('doneItem').onclick = () => $('itemDlg').close();
+$('previewItem').onclick = () => {
+  const index = editing;
+  const rect = $('previewItem').getBoundingClientRect();
+  openStage(itemAt(index), { topic: topicAt(index), color: colorAt(index), lang: doc.quiz.lang, rect, onClose: () => openItem(index) });
+  $('itemDlg').close();
+};
+$('title').oninput = () => {
+  doc.quiz.title = $('title').value;
+  changed();
+};
+$('lang').onchange = () => {
+  doc.quiz.lang = $('lang').value;
+  changed();
+};
+$('homeBtn').onclick = () => go('#');
+$('tryBtn').onclick = () => go('#try');
+$('editFinalBtn').onclick = () => openItem(SIZE * SIZE);
+$('downloadBtn').onclick = () => {
+  const link = el('a');
+  link.href = URL.createObjectURL(new Blob([serialize(doc.quiz)], { type: 'application/json' }));
+  link.download = `${fileName(doc.quiz.title) || 'riskuj'}.json`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+};
+$('saveBtn').onclick = async () => {
+  $('saveBtn').disabled = true;
+  try {
+    await saveQuiz();
+    refreshStatus();
+  } catch (error) {
+    if (error.status === 401) { setToken(null); }
+    setStatus(error.message);
+  } finally {
+    $('saveBtn').disabled = false;
+  }
+};
+addEventListener('beforeunload', event => { if (doc?.dirty) { event.preventDefault(); } });
+
+// ---------- Game ----------
+// Only the played tiles are kept in the browser, so a refresh in the middle of a lesson does not reset the board.
+const usedKey = () => `riskuj-used:${game.key}`;
+
+function startGame(quiz, key, exit) {
+  let used = [];
+  game = { quiz, key, exit };
+  if (key) {
+    try { used = JSON.parse(storageGet('localStorage', usedKey())) || []; } catch { /* damaged value */ }
+  }
+  game.used = new Set(used);
+  const t = TEXTS[quiz.lang];
+  document.title = quiz.title || 'Riskuj';
+  $('playTitle').textContent = quiz.title;
+  $('exitBtn').textContent = t.exit;
+  $('resetBtn').textContent = t.reset;
+  $('finalBtn').textContent = t.final;
+  $('finalBtn').hidden = !isFilled(quiz.final.question);
+  $('fullBtn').hidden = !document.fullscreenEnabled;
+  updateFullButton();
+  show('play');
+  renderBoard();
+}
+
+function saveUsed() {
+  if (game.key) { storageSet('localStorage', usedKey(), JSON.stringify([...game.used])); }
+}
+
+function renderBoard() {
+  const grid = $('playGrid');
+  const { quiz, used } = game;
+  const t = TEXTS[quiz.lang];
+  grid.replaceChildren();
+  quiz.categories.forEach((cat, c) => {
+    const head = el('div', cat.name, 'cat');
+    head.style.setProperty('--c', COLORS[c]);
+    grid.append(head);
+  });
+  for (let row = 0; row < SIZE; row++) {
+    quiz.categories.forEach((cat, c) => {
+      const key = `${c}-${row}`;
+      const points = (row + 1) * 10;
+      const topic = `${cat.name} · ${points} ${t.points}`;
+      const tile = el('button', String(points), 'tile');
+      tile.dataset.key = key;
+      tile.disabled = !isFilled(cat.items[row].question);
+      tile.classList.toggle('used', used.has(key));
+      tile.style.setProperty('--c', COLORS[c]);
+      tile.setAttribute('aria-label', topic);
+      tile.onclick = () => openStage(cat.items[row], { key, topic, color: COLORS[c], lang: quiz.lang, rect: tile.getBoundingClientRect(), onClose: () => {
+        renderBoard();
+        grid.querySelector(`[data-key="${key}"]`).focus({ preventScroll: true });
+      } });
+      grid.append(tile);
+    });
+  }
+}
+
+function openStage(item, { key = null, topic, color, lang, rect, onClose, step = 'question' }) {
+  current = { item, key, step, onClose, t: TEXTS[lang] };
+  $('topic').textContent = topic;
+  stage.style.setProperty('--c', color);
+  stage.hidden = false;
+  $(view).inert = true;
+  renderStep();
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const from = `inset(${rect.top}px ${innerWidth - rect.right}px ${innerHeight - rect.bottom}px ${rect.left}px round 20px)`;
+    stage.animate([{ clipPath: from }, { clipPath: 'inset(0 round 0)' }], { duration: 380, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  }
+}
+
+// Lines starting with # begin a new column with that heading.
+function renderText(text) {
+  const lines = text.split('\n').map(line => line.trim()).filter(Boolean);
+  if (!lines.some(line => line.startsWith('#'))) { return lines.map(line => el('p', line)); }
+  const cols = el('div', '', 'cols');
+  lines.forEach(line => {
+    if (line.startsWith('#') || !cols.lastChild) { cols.append(el('div')); }
+    cols.lastChild.append(line.startsWith('#') ? el('h3', line.replace(/^#+\s*/, '')) : el('p', line));
+  });
+  return [cols];
+}
+
+function renderStep() {
+  const { item, step, t } = current;
+  const { question, answer } = item;
+  const revealed = step === 'answer';
+  const box = $('a');
+  stage.classList.toggle('revealed', revealed);
+  $('q').textContent = step === 'wager' ? t.wager : question.text;
+  $('q').hidden = !$('q').textContent.trim();
+  $('q').style.whiteSpace = 'pre-line';
+  $('next').textContent = { wager: t.showQ, question: t.showA, answer: t.back }[step];
+  $('close').textContent = t.back;
+  $('close').hidden = revealed;
+  // A picture in the answer replaces the one in the question, so both are never squeezed on one screen.
+  $('qPic').replaceChildren(...(step !== 'wager' && question.image && !(revealed && answer.image) ? [picture(question.image)] : []));
+  $('qPic').hidden = !$('qPic').firstChild;
+  box.hidden = !revealed || !isFilled(answer);
+  box.classList.toggle('only', !answer.text.trim());
+  box.replaceChildren(...(revealed ? [...renderText(answer.text), ...(answer.image ? [picture(answer.image)] : [])] : []));
+  fit();
+  $('next').focus({ preventScroll: true });
+}
+
+function fit() {
+  const body = $('body');
+  let size = Math.min(innerHeight * .13, innerWidth * .075);
+  do {
+    $('inner').style.setProperty('--fs', `${size}px`);
+    size *= .95;
+  } while (size > 12 && (body.scrollHeight > body.clientHeight || body.scrollWidth > body.clientWidth));
+  body.scrollTop = 0;
+}
+
+function next() {
+  if (current.step === 'answer') {
+    closeStage();
+    return;
+  }
+  current.step = current.step === 'wager' ? 'question' : 'answer';
+  if (current.step === 'answer' && current.key) {
+    game.used.add(current.key);
+    saveUsed();
+  }
+  renderStep();
+}
+
+// Closing before the answer is shown leaves the tile in play, so a misclick costs nothing.
+function closeStage() {
+  const { onClose } = current;
+  current = null;
+  stage.hidden = true;
+  $(view).inert = false;
+  onClose();
+}
+
+stage.onclick = event => {
+  if (event.target.closest('#close')) {
+    closeStage();
+  } else if (event.target.closest('#next') || current.step !== 'answer') {
+    next();
+  }
+};
+$('finalBtn').onclick = () => openStage(game.quiz.final, { topic: TEXTS[game.quiz.lang].final, color: '#14172b', lang: game.quiz.lang, step: 'wager',
+  rect: $('finalBtn').getBoundingClientRect(), onClose: () => $('finalBtn').focus() });
+$('resetBtn').onclick = () => {
+  if (confirm(TEXTS[game.quiz.lang].resetAsk)) {
+    game.used.clear();
+    saveUsed();
+    renderBoard();
+  }
+};
+$('exitBtn').onclick = () => go(game.exit);
+$('fullBtn').onclick = toggleFullscreen;
+
+function updateFullButton() {
+  if (game) { $('fullBtn').textContent = TEXTS[game.quiz.lang][document.fullscreenElement ? 'exitFull' : 'full']; }
+}
+
+function toggleFullscreen() {
+  if (document.fullscreenElement) {
+    document.exitFullscreen();
+  } else if (document.fullscreenEnabled) {
+    document.documentElement.requestFullscreen();
+  }
+}
+
+document.addEventListener('fullscreenchange', updateFullButton);
+document.addEventListener('keydown', event => {
+  if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) { return; }
+  if (view === 'play' && event.key.toLowerCase() === 'f') {
+    toggleFullscreen();
+  } else if (current && ['PageDown', 'ArrowRight'].includes(event.key)) { // presentation remote
+    event.preventDefault();
+    next();
+  } else if (current && ['Escape', 'PageUp'].includes(event.key)) {
+    event.preventDefault();
+    closeStage();
+  }
+});
+addEventListener('resize', () => { if (current) { fit(); } });
+if (document.fonts) { document.fonts.ready.then(() => { if (current) { fit(); } }); }
+addEventListener('hashchange', route);
+route();
+</script>
+</body>
+</html>
